@@ -2,30 +2,39 @@
 
 把技术笔记组织成多层目录地图，在卡片和列表间切换，并从独立入口查看面试题和待复习笔记。内容保存在现有 Markdown 文件中。
 
+## Installation
+
+Requires Obsidian Desktop 1.15.1 or later.
+
+1. Open **Settings → Community plugins → Browse** in Obsidian.
+2. Search for **Technical Knowledge Atlas**, click **Install**, then click **Enable**.
+
+For manual installation, download `main.js`, `manifest.json`, and `styles.css` from the [GitHub release](https://github.com/domgao/technical-knowledge-atlas/releases/latest). Place them in `.obsidian/plugins/technical-knowledge-atlas/` inside your vault, restart Obsidian, and enable the plugin.
+
+## Usage
+
+1. Click the grid icon in the left ribbon or run **Technical Knowledge Atlas: 打开地图** (Open map) from the command palette.
+2. Click **新建文件夹** (New folder) on the overview to create a topic in the map root, or open an existing topic.
+3. Open a topic card to browse its notes. Use **卡片** (Cards) or **列表** (List) to switch layouts for that folder. To add your own notes, put Markdown files inside a topic folder under `技术能力地图`.
+4. Open **面试题库** (Interview questions) to browse questions, or mark a note **待复习** (To review) to find it in the review list later.
+
 ## 安装（桌面版）
 
-首发版本面向 Obsidian 桌面版，最低版本为 1.15.1。
+当前版本面向 Obsidian 桌面版，最低版本为 1.15.1。
 
 1. 在目标仓库的配置目录下新建 `plugins/technical-knowledge-atlas/`。默认配置目录为 `.obsidian`，在 macOS Finder 中按 `⌘⇧.` 可以显示隐藏文件。
 2. 将 `main.js`、`manifest.json` 和 `styles.css` 放入该插件目录。
 3. 重启 Obsidian，在「设置 → 第三方插件」中启用 **Technical Knowledge Atlas**。点击左侧网格图标，或在命令面板运行 **Technical Knowledge Atlas: 打开地图**。
 
-项目使用手写 JavaScript。开发时可直接编辑并同步这三个文件。
-
-## 试用
-
-第一次打开点击「生成试用笔记」。插件在仓库根目录创建「技术能力地图 · 插件试用」和 12 篇示例，已存在的同路径文件会被跳过。
-推荐体验：
-1. 首页 → 数据库与中间件 → PostgreSQL → 查询优化 → 如何定位一条慢 SQL。
-2. 打开面试题库，从题目进入同一篇笔记，并展开答题要点。
-3. 给这篇笔记标记待复习，再从「待复习」入口查看。
-4. 输入「SSE」搜索不同板块的相关笔记。点「编辑原笔记」可打开原生编辑器。
+项目使用手写 JavaScript。开发时可直接编辑并同步这三个文件。安装开发依赖后，可运行 `npm run typecheck` 检查代码。IDE 可从 `obsidian-theme-variables.dev.css` 索引宿主提供的 CSS 变量，该文件仅用于开发。
 
 ## 子地图与图片
 
-在目录页右上角点击「卡片」或「列表」，可切换该目录下的子目录和笔记。默认有子目录时用卡片，只有笔记或空目录时用列表。每个目录的选择单独保存在自己的 `_地图.md` 中。比如「语言基础」用卡片展示 Java、Python，点进 Java 后可以用列表浏览 JVM、并发及该层笔记。顶部路径可退回任意上层。
+在总览的「知识板块」旁点击「排序」，可拖动首页卡片的顺序。在子地图右上角点击「排序」，可分别拖动该目录下的子目录和笔记。也可以用上移、下移按钮调整，点「保存顺序」后应用到卡片和列表。顺序保存在对应目录的 `_地图.md` 中，新条目追加在已排序条目之后。
 
-首页和目录按 Markdown 文件计数。一份完整的 `FastAPI.md` 计为一篇笔记。目录计数包含后代目录里的笔记，当前目录的笔记区显示直接放在这一层的文件。笔记切成卡片后，可以在笔记属性中添加单行文本「封面」，填写仓库内的图片链接，例如 `[[JVM 内存结构.png]]`。
+在目录页右上角点击「卡片」或「列表」，可切换该目录下的子目录和笔记。目录默认使用卡片。同一层的子目录和 Markdown 笔记在「目录内容」里一起显示，子目录排在笔记前面。每个目录的选择单独保存在自己的 `_地图.md` 中。比如「语言基础」用卡片展示 Java、Python，点进 Java 后可以用列表浏览 JVM、并发及该层笔记。顶部路径可退回任意上层。
+
+首页和目录按 Markdown 文件计数。一份完整的 `FastAPI.md` 计为一篇笔记。目录计数包含后代目录里的笔记，「目录内容」中的笔记只包括直接放在这一层的文件。笔记切成卡片后，可以在笔记属性中添加单行文本「封面」，填写仓库内的图片链接，例如 `[[JVM 内存结构.png]]`。
 
 在 Obsidian 中把图片放入仓库，然后进入需要设置封面的目录，点击「设置封面」，搜索并选择图片。封面会出现在上一级对应的卡片上。可在同一处更换或移除封面。正文内可以用 Obsidian 的图片嵌入语法，例如 `![[JVM 内存结构.png]]`。
 
@@ -33,17 +42,23 @@
 
 ## 存放自己的笔记
 
-目前地图范围固定为「技术能力地图 · 插件试用」下的语言基础、开发框架、数据库与中间件、AI 应用、工程与部署五个目录。
+在 Obsidian 的「设置 → 技术能力地图 → 地图根目录」中，可以选择仓库内已有的文件夹，或恢复默认的「技术能力地图」。总览包含预设板块，并会把所选根目录下的其他一级文件夹显示为板块。
+
+升级后，已选过的地图根目录会继续使用。未配置时默认读取「技术能力地图」，也可以在设置中选择已有的笔记目录。
+
+在 Obsidian 文件树里，可以右键点击地图根目录或子目录，选择「在地图中打开」。地图搜索会分别列出匹配的目录和笔记，点击目录可直接进入子地图。
+
+在总览点击「新建文件夹」，可在地图根目录创建一级板块，卡片和侧栏会随即更新。「总览」「面试题库」「待复习」是地图导航保留名称。进入板块或子地图，点击右上角的「新建文件夹」或「新建笔记」，输入名称后即可在当前目录创建。直接放在地图根目录的 Markdown 会显示在总览的「根目录笔记」中，并参与计数、搜索和复习。新建笔记会在 Obsidian 编辑器中打开。空仓库也可以从总览进入任意板块，直接开始创建自己的内容。
 每篇 Markdown 可添加「掌握程度」「待复习」「面试题」三个属性。面试题用单行文本，待复习用复选框。
 ## 隐私和数据
 
-插件无需账号，不收集遥测，也不主动连接外部服务。笔记、封面和目录配置保存在当前仓库中。示例笔记只在点击「生成试用笔记」后创建。关闭或卸载插件不会删除笔记。
+插件无需账号，不收集遥测，也不主动连接外部服务。笔记、封面和目录配置保存在当前仓库中。关闭或卸载插件不会删除笔记。
 
 ## 发布
 
 项目仓库为 [domgao/technical-knowledge-atlas](https://github.com/domgao/technical-knowledge-atlas)。
 
-提交包含 `README.md`、`LICENSE` 和 `manifest.json` 的源代码到 GitHub 默认分支。首发 Release 的标签使用 `0.0.1`，与 `manifest.json` 中的版本一致。把 `main.js`、`manifest.json` 和 `styles.css` 分别作为 Release 附件上传。发布后可在 Obsidian Community Directory 提交审核。
+提交包含 `README.md`、`LICENSE` 和 `manifest.json` 的源代码到 GitHub 默认分支。Release 的标签须与 `manifest.json` 中的版本一致。把 `main.js`、`manifest.json` 和 `styles.css` 分别作为 Release 附件上传。首次发布需要提交到 Obsidian Community Directory，后续 Release 会触发更新审核。
 
 ## 许可证
 

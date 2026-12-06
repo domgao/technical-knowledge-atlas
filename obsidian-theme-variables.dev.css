@@ -1,0 +1,13 @@
+/* IDE declarations for Obsidian theme variables. Do not load this file in the plugin. */
+:root {
+  --background-modifier-active-hover: initial;
+  --background-modifier-border: initial;
+  --background-modifier-hover: initial;
+  --background-primary: initial;
+  --background-secondary: initial;
+  --interactive-accent: initial;
+  --text-accent: initial;
+  --text-error: initial;
+  --text-muted: initial;
+  --text-normal: initial;
+}

@@ -142,9 +142,9 @@
   white-space: normal; overflow-wrap: anywhere;
 }
 .tka .tka-row:last-child { border-bottom: 0; }
-.tka .tka-row.tka-folder-row { grid-template-columns: minmax(0,1fr) auto auto; }
-.tka .tka-folder-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.tka .tka-folder-total { color: var(--tka-muted); font-size: 12px; }
+.tka .tka-row.tka-directory-row { grid-template-columns: minmax(0,1fr) auto auto; }
+.tka .tka-directory-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tka .tka-directory-meta { color: var(--tka-muted); font-size: 12px; }
 .tka button.tka-row:hover { background: var(--tka-hover); }
 .tka button.tka-row:focus-visible { outline-offset: -3px; }
 .tka .tka-row-header { background: var(--tka-rail-bg); }
@@ -188,4 +188,65 @@
 @media (prefers-reduced-motion: reduce) {
   .tka .tka-card { transition: none; }
   .tka .tka-card:hover { transform: none; }
+}
+.modal.tka-create-modal {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  padding: clamp(16px, 5vw, 24px);
+  border-radius: 16px;
+}
+.tka-create-modal .modal-title {
+  margin: 0 24px 18px 0;
+  font-size: 20px;
+  line-height: 1.35;
+  text-align: left;
+}
+.tka-create-modal .modal-content { margin: 0; }
+.tka-create-form { display: grid; gap: 14px; }
+.tka-create-field { display: grid; gap: 7px; font-weight: 600; }
+.tka-create-field input {
+  width: 100%; min-width: 0; min-height: 40px;
+  padding-inline: 11px; border-radius: 8px; font: inherit; font-weight: 400;
+}
+.tka-create-field input:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+.tka-create-location {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 10px;
+  padding: 9px 11px; border-radius: 10px; background: var(--background-secondary);
+}
+.tka-create-location-icon {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
+  background: var(--background-primary); color: var(--text-accent);
+}
+.tka-create-location-icon svg { width: 16px; height: 16px; }
+.tka-create-location-label { display: block; font-size: 12px; color: var(--text-muted); }
+.tka-create-path { font-size: 13px; overflow-wrap: anywhere; }
+.tka-create-error { margin: 0; font-size: 13px; color: var(--text-error); }
+.tka-create-error:empty { display: none; }
+.tka-create-actions {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
+  padding-top: 13px; border-top: 1px solid var(--background-modifier-border);
+}
+.tka-create-actions button { min-height: 34px; padding-inline: 14px; border-radius: 8px; box-shadow: none; }
+.tka-create-actions .tka-create-cancel { background: transparent; border: 1px solid var(--background-modifier-border); }
+.tka-create-actions .tka-create-cancel:hover { background: var(--background-modifier-hover); }
+
+.tka-sort-modal .tka-sort-list {
+  max-height: 32vh;
+  overflow: auto;
+}
+.tka-sort-modal .tka-sort-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  cursor: grab;
+}
+.tka-sort-modal .tka-sort-row:active { cursor: grabbing; }
+.tka-sort-modal .tka-sort-name { flex: 1; overflow-wrap: anywhere; }
+.tka-sort-modal .tka-sort-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }

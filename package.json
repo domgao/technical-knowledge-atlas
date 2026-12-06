@@ -1,0 +1,11 @@
+{
+  "name": "technical-knowledge-atlas",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "obsidian": "^1.15.0",
+    "typescript": "^5.1.6"
+  }
+}
