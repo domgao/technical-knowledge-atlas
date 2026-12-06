@@ -1,0 +1,9 @@
+{
+  "id": "technical-knowledge-atlas",
+  "name": "Technical Knowledge Atlas",
+  "version": "0.0.1",
+  "minAppVersion": "1.15.1",
+  "description": "Browse technical notes in nested maps, organize interview questions, and track notes for review.",
+  "author": "xiaogao",
+  "isDesktopOnly": true
+}
