@@ -1,4 +1,4 @@
-const { Plugin, ItemView, MarkdownRenderer, Component, FuzzySuggestModal, Modal, PluginSettingTab, Setting, TFile, TFolder, Notice, setIcon } = require('obsidian');
+const { Plugin, ItemView, MarkdownRenderer, Component, FuzzySuggestModal, Menu, Modal, PluginSettingTab, Setting, TFile, TFolder, Notice, normalizePath, setIcon } = require('obsidian');
 
 const VIEW = 'technical-knowledge-atlas';
 const DEFAULT_ROOT = '技术能力地图';
@@ -168,6 +168,7 @@ class AtlasView extends ItemView {
     this.level = '全部';
     this.query = '';
     this.selected = null;
+    this.selection = null;
     this.revision = 0;
     this.closed = false;
   }
@@ -188,6 +189,8 @@ class AtlasView extends ItemView {
     this.appendIcon(searchBox,'search');
     this.search = searchBox.createEl('input', { attr:{ type:'search', placeholder:'搜索笔记、目录或面试题', 'aria-label':'搜索知识地图' } });
     this.registerDomEvent(this.search, 'input', () => {
+      this.clearSelection('搜索条件已变更，已清除所选项目。');
+      this.selection = null;
       this.query = this.search.value.trim();
       this.selected = null;
       this.render();
@@ -196,6 +199,8 @@ class AtlasView extends ItemView {
       if (event.key !== 'Escape' || !this.search.value) return;
       event.preventDefault();
       this.search.value = '';
+      this.clearSelection('搜索条件已变更，已清除所选项目。');
+      this.selection = null;
       this.query = '';
       this.render();
     });
@@ -259,6 +264,157 @@ class AtlasView extends ItemView {
     return icon;
   }
 
+  clearSelection(message) {
+    if (!this.selection?.size) return;
+    this.selection.clear();
+    new Notice(message);
+  }
+
+  selectionToolbar(parent) {
+    const toolbar = parent.createDiv({cls:'tka-selection-toolbar'});
+    toolbar.hidden = true;
+    const toggle = this.button(toolbar,this.selection ? '退出选择' : '选择',() => {
+      this.selection = this.selection ? null : new Map();
+      this.render();
+      this.selectionControls.toggle.focus();
+    });
+    toggle.setAttribute('aria-pressed',String(Boolean(this.selection)));
+    this.selectionControls = {toolbar,toggle,checkboxes:new Map(),status:null,remove:null};
+    if (!this.selection) return;
+
+    const status = toolbar.createSpan({cls:'tka-muted',attr:{role:'status'}});
+    const remove = this.button(toolbar,'删除所选…',()=>this.confirmDelete([...this.selection.values()]));
+    toolbar.append(toggle);
+    Object.assign(this.selectionControls,{status,remove});
+    this.updateSelectionControls();
+  }
+
+  updateSelectionControls() {
+    const {status,remove} = this.selectionControls;
+    status.setText(`已选 ${this.selection.size} 项`);
+    remove.disabled = this.selection.size === 0;
+  }
+
+  addItemActions(button, file) {
+    if (!(file instanceof TFile || file instanceof TFolder)) return;
+    const {toolbar,checkboxes} = this.selectionControls;
+    toolbar.hidden = false;
+    const wrapper = button.parentElement.createDiv({
+      cls:button.classList.contains('tka-card') ? 'tka-card-item' : 'tka-row-item'
+    });
+    button.before(wrapper);
+    wrapper.append(button);
+    if (this.selection) {
+      const path = file.path;
+      const label = wrapper.createEl('label',{cls:'tka-item-checkbox'});
+      const checkbox = label.createEl('input',{attr:{type:'checkbox','aria-label':`选择 ${path}`}});
+      checkbox.checked = this.selection.has(path);
+      const duplicates = checkboxes.get(path) ?? [];
+      duplicates.push(checkbox);
+      checkboxes.set(path,duplicates);
+      const setSelected = checked => {
+        if (checked) this.selection.set(path,file);
+        else this.selection.delete(path);
+        for (const input of duplicates) input.checked = checked;
+        this.updateSelectionControls();
+      };
+      checkbox.addEventListener('change',()=>setSelected(checkbox.checked));
+      button.addEventListener('click',event=>{
+        event.stopImmediatePropagation();
+        setSelected(!checkbox.checked);
+      },{capture:true});
+      return;
+    }
+
+    const deleteMenu = () => new Menu()
+      .addItem(item => item.setTitle('删除…').setIcon('trash-2').onClick(() => this.confirmDelete([file])));
+    this.moreActions(wrapper,`${file.name}的更多操作`,deleteMenu);
+    button.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      deleteMenu().showAtMouseEvent(event);
+    });
+  }
+
+  moreActions(parent, label, createMenu) {
+    const more = this.button(parent,'',() => {
+      const bounds = more.getBoundingClientRect();
+      createMenu().showAtPosition({x:bounds.left,y:bounds.bottom},more.ownerDocument);
+    },'tka-item-more');
+    more.setAttribute('aria-label',label);
+    more.setAttribute('aria-haspopup','menu');
+    this.appendIcon(more,'ellipsis');
+  }
+
+  confirmDelete(files) {
+    const folderPaths = new Set(files.filter(file => file instanceof TFolder).map(file=>file.path));
+    const targets = files.filter(file => {
+      for (let parent = file.parent; parent; parent = parent.parent) {
+        if (folderPaths.has(parent.path)) return false;
+      }
+      return true;
+    }).map(file=>({file,path:file.path}));
+    if (!targets.length) return;
+    const {vault,fileManager} = this.app;
+    const modal = new Modal(this.app);
+    modal.setTitle(targets.length === 1
+      ? `删除「${targets[0].file.name}」？`
+      : `删除这 ${targets.length} 项？`);
+    const list = modal.contentEl.createEl('ul',{cls:'tka-delete-targets'});
+    for (const {path} of targets) list.createEl('li',{text:path,cls:'tka-create-path'});
+    modal.contentEl.createEl('p',{text:'删除方式遵循 Obsidian 的「已删除的文件」设置。'});
+    if (folderPaths.size) modal.contentEl.createEl('p',{
+      text:'删除文件夹会同时删除里面的所有文件和子文件夹。'
+    });
+    const errorText = modal.contentEl.createEl('p',{cls:'tka-create-error',attr:{role:'alert'}});
+    const actions = modal.contentEl.createDiv({cls:'tka-create-actions'});
+    const cancel = this.button(actions,'取消',()=>modal.close());
+    const remove = this.button(actions,'确认删除',async () => {
+      if (remove.disabled) return;
+      remove.disabled = true;
+      cancel.disabled = true;
+      const currentPath = [this.plugin.rootPath,this.page,...this.folder].join('/');
+      let parentRoute;
+      let removed = 0;
+      const failed = [];
+      for (const {file,path} of targets) {
+        if (vault.getAbstractFileByPath(path) !== file) {
+          failed.push(path);
+          continue;
+        }
+        const parent = file instanceof TFolder && (currentPath === path || currentPath.startsWith(path + '/'))
+          ? this.plugin.folderRoute(file.parent?.path) : null;
+        try {
+          if (!await fileManager.trashFile(file)) {
+            failed.push(path);
+            continue;
+          }
+          parentRoute = parent ?? parentRoute;
+          removed++;
+        } catch (error) {
+          console.error(error);
+          failed.push(path);
+        }
+      }
+      if (!removed) {
+        errorText.setText('未能删除。请检查项目是否已移动、删除，或是否有写入权限。');
+        remove.disabled = false;
+        cancel.disabled = false;
+        return;
+      }
+      modal.close();
+      new Notice(failed.length
+        ? `已删除 ${removed} 项，${failed.length} 项未删除：${failed.join('、')}`
+        : `已删除 ${removed} 项`);
+      this.selection = null;
+      if (!this.closed) {
+        if (parentRoute && [this.plugin.rootPath,this.page,...this.folder].join('/') === currentPath) this.go(...parentRoute);
+        else this.render();
+      }
+    },'mod-warning');
+    modal.open();
+    cancel.focus();
+  }
+
   createMapItem(path, note) {
     const rootPath = this.plugin.rootPath;
     const modal = new Modal(this.app);
@@ -294,7 +450,7 @@ class AtlasView extends ItemView {
         return;
       }
       const vault = this.app.vault;
-      const target = `${path}/${name}${note ? '.md' : ''}`;
+      const target = normalizePath(`${path}/${name}${note ? '.md' : ''}`);
       submit.disabled = true;
       errorText.setText('');
       let file;
@@ -471,6 +627,7 @@ class AtlasView extends ItemView {
   }
 
   go(page, folder = []) {
+    this.selection = null;
     this.page = page;
     this.folder = folder;
     this.level = '全部';
@@ -526,6 +683,11 @@ class AtlasView extends ItemView {
       if (note) { void this.detail(note, revision); return; }
       this.selected = null;
     }
+    if (this.selection) {
+      for (const [path,file] of this.selection) {
+        if (this.app.vault.getAbstractFileByPath(path) !== file) this.selection.delete(path);
+      }
+    }
     if (this.query) {
       this.searchResults(notes);
       return;
@@ -541,6 +703,7 @@ class AtlasView extends ItemView {
     if (this.page === '总览') {
       actions = header.createDiv({cls:'tka-map-actions'});
       this.button(actions,'新建文件夹',()=>this.createMapItem(rootPath,false));
+      this.selectionToolbar(actions);
     } else if (group && (directory instanceof TFolder || (!directory && !this.folder.length))) {
       actions = header.createDiv({cls:'tka-map-actions'});
       this.button(actions,'新建文件夹',()=>this.createMapItem(path,false));
@@ -548,10 +711,19 @@ class AtlasView extends ItemView {
     }
     if (directory instanceof TFolder) {
       settings = this.mapMetadata(path);
-      this.button(actions,settings.cover ? '更换封面' : '设置封面',()=>{
-        new CoverPicker(this.app, image => void this.saveCover(path,image)).open();
+      this.moreActions(actions,'当前文件夹的更多操作',() => {
+        const menu = new Menu().addItem(item => item
+          .setTitle(settings.cover ? '更换封面' : '设置封面')
+          .setIcon('image')
+          .onClick(() => new CoverPicker(this.app,image => void this.saveCover(path,image)).open()));
+        if (settings.cover) menu.addItem(item => item
+          .setTitle('移除封面')
+          .onClick(() => void this.saveCover(path,null)));
+        return menu.addSeparator().addItem(item => item
+          .setTitle('删除当前文件夹…')
+          .setIcon('trash-2')
+          .onClick(() => this.confirmDelete([directory])));
       });
-      if (settings.cover) this.button(actions,'移除封面',()=>void this.saveCover(path,null),'tka-text');
       if (settings.hint) this.screen.createEl('p',{text:settings.hint,cls:'tka-page-meta'});
     }
     if (this.page === '总览') {
@@ -560,7 +732,7 @@ class AtlasView extends ItemView {
     }
     if (group) {
       const rows = notes.filter(note => note.group === group.name && this.folder.every((part,i) => note.folder[i] === part));
-      this.folderMap(group,directory,rows,actions,settings);
+      this.folderMap(group,directory,rows,settings);
       return;
     }
     this.collection(notes);
@@ -582,19 +754,22 @@ class AtlasView extends ItemView {
       const route = this.plugin.folderRoute(folder.path);
       if (!route) continue;
       const relativePath = folder.path.slice(rootPath.length + 1);
-      if (matches(relativePath)) matchingFolders.push({route,relativePath});
+      if (matches(relativePath)) matchingFolders.push({folder,route,relativePath});
       for (const child of folder.children) pending.push(child);
     }
     matchingFolders.sort((a,b) => a.relativePath.localeCompare(b.relativePath,'zh-CN',{numeric:true}));
 
     this.screen.createEl('h1',{text:'搜索结果'});
-    this.screen.createEl('p',{text:`“${this.query}” · ${matchingFolders.length + matchingNotes.length} 项`,cls:'tka-page-meta'});
+    const results = this.screen.createDiv({cls:'tka-heading'});
+    results.createEl('h2',{text:`“${this.query}” · ${matchingFolders.length + matchingNotes.length} 项`});
+    this.selectionToolbar(results);
     if (matchingFolders.length) {
       const heading = this.screen.createDiv({cls:'tka-heading'});
       heading.createEl('h2',{text:'目录'});
       const list = this.screen.createDiv({cls:'tka-table'});
-      for (const {route,relativePath} of matchingFolders) {
-        this.directoryRow(list,{name:relativePath,icon:'folder',count:'目录'},()=>this.go(...route));
+      for (const {folder,route,relativePath} of matchingFolders) {
+        const row = this.directoryRow(list,{name:relativePath,icon:'folder',count:'目录'},()=>this.go(...route));
+        this.addItemActions(row,folder);
       }
     }
     if (matchingNotes.length) {
@@ -640,8 +815,9 @@ class AtlasView extends ItemView {
 
   mapCard(grid, entry, notes, open, path) {
     const settings = path ? this.mapMetadata(path) : {};
-    this.card(grid,{...entry,hint:settings.hint || entry.hint,count:path ? `${notes.length} 篇笔记` : '',
+    const card = this.card(grid,{...entry,hint:settings.hint || entry.hint,count:path ? `${notes.length} 篇笔记` : '',
       image:path ? this.resolveCover(settings.cover,`${path}/${MAP_FILE}`) : null},open);
+    if (path) this.addItemActions(card,this.app.vault.getAbstractFileByPath(path));
   }
 
   card(grid, entry, open) {
@@ -663,27 +839,28 @@ class AtlasView extends ItemView {
     return card;
   }
 
-  folderMap(group, directory, notes, actions, settings) {
+  folderMap(group, directory, notes, settings) {
     const defaultFolders = (directory?.children || []).filter(child => child instanceof TFolder)
       .sort((a,b) => a.name.localeCompare(b.name,'zh-CN',{numeric:true}));
     const folders = inSavedOrder(defaultFolders,settings?.folderOrder,folder=>folder.name);
     const direct = inSavedOrder(notes.filter(note => note.folder.length === this.folder.length),settings?.noteOrder,note=>note.file.name);
     const layout = settings?.layout ?? '卡片';
-    if (directory instanceof TFolder && actions) {
-      this.layoutToggle(actions,directory.path,layout);
+    const cards = layout === '卡片';
+    const heading = this.screen.createDiv({cls:'tka-heading tka-section'});
+    heading.createEl('h2',{text:'目录内容'});
+    if (directory instanceof TFolder) {
+      this.layoutToggle(heading,directory.path,layout);
       const sections = [];
       if (folders.length > 1) sections.push({label:'子目录',key:'子目录排序',names:folders.map(folder=>folder.name)});
       if (direct.length > 1) sections.push({label:'笔记',key:'笔记排序',names:direct.map(note=>note.file.name)});
-      if (sections.length) this.button(actions,'排序',()=>this.editOrder(directory.path,sections));
+      if (sections.length) this.button(heading,'排序',()=>this.editOrder(directory.path,sections));
     }
-    const cards = layout === '卡片';
+    if (direct.length) this.levelPicker(heading);
+    this.selectionToolbar(heading);
     if (!folders.length && !direct.length) {
       this.screen.createDiv({cls:'tka-empty',text:'此目录为空。可以新建文件夹或笔记。'});
       return;
     }
-    const heading = this.screen.createDiv({cls:'tka-heading tka-section'});
-    heading.createEl('h2',{text:'目录内容'});
-    if (direct.length) this.levelPicker(heading);
     const container = this.screen.createDiv({cls:cards ? 'tka-grid' : 'tka-table'});
     const toneOffset = CARD_TONES.indexOf(group.tone);
     folders.forEach((folder,index) => {
@@ -691,7 +868,10 @@ class AtlasView extends ItemView {
       const items = notes.filter(note => note.folder[this.folder.length] === folder.name);
       const open = () => this.go(group.name,[...this.folder,folder.name]);
       if (cards) this.mapCard(container,entry,items,open,folder.path);
-      else this.directoryRow(container,{...entry,count:`${items.length} 篇笔记`},open);
+      else {
+        const row = this.directoryRow(container,{...entry,count:`${items.length} 篇笔记`},open);
+        this.addItemActions(row,folder);
+      }
     });
     const visible = this.filterByLevel(direct);
     for (const note of visible) {
@@ -704,6 +884,7 @@ class AtlasView extends ItemView {
         ...entry,image:this.resolveCover(note.cover,note.file.path)
       },open) : this.directoryRow(container,entry,open);
       button.setAttribute('data-note-path',note.file.path);
+      this.addItemActions(button,note.file);
     }
     if (direct.length && !visible.length) {
       if (!folders.length) container.remove();
@@ -726,6 +907,7 @@ class AtlasView extends ItemView {
     const heading = this.screen.createDiv({cls:'tka-heading'});
     heading.createEl('h2',{text:interview ? '题目' : '笔记'});
     this.levelPicker(heading);
+    this.selectionToolbar(heading);
     this.table(this.screen,this.filterByLevel(notes.filter(note => interview ? note.question : note.review)),interview);
   }
 
@@ -733,7 +915,11 @@ class AtlasView extends ItemView {
     const picker = heading.createEl('select',{attr:{'aria-label':'按掌握程度筛选笔记'}});
     for (const value of ['全部', ...LEVELS]) picker.createEl('option',{attr:{value},text:value === '全部' ? '全部掌握程度' : value});
     picker.value = this.level;
-    picker.addEventListener('change', () => { this.level = picker.value; this.render(); });
+    picker.addEventListener('change', () => {
+      this.level = picker.value;
+      this.clearSelection('筛选条件已变更，已清除所选项目。');
+      this.render();
+    });
   }
 
   filterByLevel(notes) {
@@ -748,6 +934,7 @@ class AtlasView extends ItemView {
     for (const note of rows) {
       const row = this.button(table,'',()=>this.select(note),'tka-row');
       row.setAttribute('data-note-path',note.file.path);
+      this.addItemActions(row,note.file);
       row.createSpan({text:interview ? note.question : note.file.basename});
       row.createSpan({text:[note.group ?? this.plugin.rootPath,...note.folder].join(' / '),cls:'tka-muted'});
       row.createSpan({text:note.level,cls:'tka-badge',attr:{'data-level':String(LEVELS.indexOf(note.level))}});
@@ -776,6 +963,7 @@ class AtlasView extends ItemView {
       const file = this.app.vault.getAbstractFileByPath(note.file.path);
       if (file instanceof TFile) await this.app.workspace.getLeaf('tab').openFile(file);
     });
+    this.button(controls,'删除笔记…',()=>this.confirmDelete([note.file]));
     const update = async (key, value, control, previous) => {
       control.disabled = true;
       try {

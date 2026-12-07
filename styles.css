@@ -77,6 +77,28 @@
 .tka .tka-summary { display: flex; align-items: baseline; gap: 7px; margin: 20px 0 34px; color: var(--tka-muted); font-size: 13px; }
 .tka .tka-summary strong { color: var(--tka-ink); font: 650 23px/1 var(--tka-title); font-variant-numeric: lining-nums tabular-nums; }
 .tka .tka-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2cqi, 21px); }
+.tka .tka-selection-toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.tka .tka-selection-toolbar[hidden] { display: none; }
+.tka .tka-card-item { position: relative; display: grid; min-width: 0; }
+.tka .tka-row-item {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  padding-inline-end: 8px; border-bottom: 1px solid var(--tka-line);
+}
+.tka .tka-row-item:last-child { border-bottom: 0; }
+.tka .tka-item-more, .tka .tka-item-checkbox {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 1px solid var(--tka-line); border-radius: 8px;
+  background: var(--tka-card-bg); color: var(--tka-ink); box-shadow: none; cursor: pointer;
+}
+.tka .tka-map-actions > .tka-item-more { width: 32px; height: 32px; }
+.tka .tka-item-more:hover { background: var(--tka-hover); }
+.tka .tka-item-checkbox input { margin: 0; cursor: pointer; }
+.tka .tka-card-item > :is(.tka-item-more,.tka-item-checkbox) {
+  position: absolute; inset-block-start: 7px; inset-inline-end: 7px;
+}
+.tka-delete-targets { max-height: 40vh; overflow-y: auto; padding-inline-start: 24px; }
 .tka .tka-card {
   display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
   min-width: 0; height: auto; padding: 0; overflow: hidden; white-space: normal; text-align: left;
@@ -147,7 +169,7 @@
 .tka .tka-directory-meta { color: var(--tka-muted); font-size: 12px; }
 .tka button.tka-row:hover { background: var(--tka-hover); }
 .tka button.tka-row:focus-visible { outline-offset: -3px; }
-.tka .tka-row-header { background: var(--tka-rail-bg); }
+.tka .tka-row-header { background: var(--tka-rail-bg); padding-inline-end: 51px; }
 .tka .tka-row-header, .tka .tka-row .tka-muted { font-size: 12px; color: var(--tka-muted); }
 .tka .tka-badge {
   justify-self: start; color: var(--tka-accent); background: var(--tka-paper);
